@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>SHISHA NEXIA TOOL</title>
+<style>
+  :root {
+    --bg: #000000;
+    --card-bg: #050505;
+    --cyan: #00f3ff;
+    --pink: #ff007f;
+    --yellow: #ffea00;
+    --finish: #ff0000;
+    --text-dim: #444;
+  }
+
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  
+  body {
+    margin: 0; padding: 0;
+    background: var(--bg);
+    color: #fff;
+    font-family: 'Inter', -apple-system, sans-serif;
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    width: 100vw;
+    overflow: hidden; /* スクロール禁止 */
+    user-select: none;
+  }
+
+  header {
+    height: 40px; /* 高さを圧縮 */
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 12px;
+    background: #000;
+  }
+
+  .logo { font-size: 14px; font-weight: 900; letter-spacing: 1px; }
+  .logo span { color: var(--cyan); text-shadow: 0 0 10px var(--cyan); }
+  
+  .status-bar { font-size: 10px; font-weight: bold; color: var(--text-dim); }
+
+  .section-title {
+    font-size: 10px;
+    font-weight: 900;
+    letter-spacing: 2px;
+    padding: 6px 12px 2px;
+    text-transform: uppercase;
+  }
+  .title-purge { color: var(--cyan); text-shadow: 0 0 8px var(--cyan); }
+  .title-coal { color: var(--pink); text-shadow: 0 0 8px var(--pink); }
+
+  .coal-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding-right: 12px;
+  }
+
+  .coal-controls { display: flex; gap: 6px; }
+  .btn-ctrl {
+    background: #111; border: 1px solid var(--pink); color: var(--pink);
+    border-radius: 4px; padding: 2px 8px; font-weight: 900; font-size: 10px;
+    cursor: pointer;
+  }
+
+  main {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 4px; /* 間隔を狭める */
+    padding: 0 6px 6px;
+    min-height: 0; /* flex内の高さ崩れ防止 */
+  }
+
+  .purge-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    flex: 0 0 auto; /* 必要分だけ確保 */
+  }
+
+  .coal-grid {
+    display: grid;
+    gap: 6px;
+    flex: 1;
+    min-height: 0;
+  }
+  
+  /* 炭の数に合わせてグリッド調整 */
+  .coal-grid[data-count="4"] { grid-template-columns: repeat(2, 1fr); grid-template-rows: repeat(2, 1fr); }
+  .coal-grid[data-count="6"] { grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(2, 1fr); }
+  .coal-grid[data-count="8"] { grid-template-columns: repeat(4, 1fr); grid-template-rows: repeat(2, 1fr); }
+
+  /* タイマー文字サイズ：スマホ向けに最適化 */
+  .timer-display {
+    font-size: clamp(36px, 10vw, 54px);
+    font-weight: 900;
+    font-variant-numeric: tabular-nums;
+    text-align: center;
+    line-height: 1;
+    letter-spacing: -1px;
+    text-shadow: 0 0 10px currentColor;
+  }
+
+  /* 炭の数が多い場合はさらに縮小 */
+  .coal-grid[data-count="6"] .timer-display { font-size: clamp(28px, 8vw, 42px); }
+  .coal-grid[data-count="8"] .timer-display { font-size: clamp(22px, 6vw, 32px); }
+
+  /* STARTボタンの高さ調整 */
+  .btn-main {
+    height: 44px; 
+    background: #1a1a1a;
+    color: #fff;
+    font-size: 14px; letter-spacing: 1px; 
+    border: 1px solid #444;
+    border-radius: 8px;
+    font-weight: 900;
+    width: 100%;
+    margin-bottom: 4px;
+  }
+  .coal-grid[data-count="6"] .btn-main { height: 36px; font-size: 12px; }
+  .coal-grid[data-count="8"] .btn-main { height: 32px; font-size: 10px; }
+
+  .card {
+    background: var(--card-bg);
+    border: 1.5px solid #1a1a1a;
+    border-radius: 12px;
+    padding: 8px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .purge-card .timer-display { color: var(--cyan); }
+  .coal-card .timer-display { color: var(--pink); }
+
+  .card.active.purge-card { border-color: var(--cyan); box-shadow: 0 0 15px rgba(0, 243, 255, 0.3); }
+  .card.active.coal-card { border-color: var(--pink); box-shadow: 0 0 15px rgba(255, 0, 127, 0.3); }
+
+  /* 終了直前：枠点滅 */
+  .card.warning { animation: border-flash-yellow 0.6s infinite alternate; }
+  @keyframes border-flash-yellow {
+    from { border-color: #333; }
+    to { border-color: var(--yellow); box-shadow: 0 0 15px var(--yellow); }
+  }
+
+  .card-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
+  
+  .table-input {
+    background: #111; border: 1px solid #222; border-radius: 4px;
+    color: var(--cyan); font-size: 12px; width: 60px; height: 22px; outline: none;
+    font-weight: 900; text-align: center;
+  }
+
+  .emote-coal {
+    background: var(--pink); color: #fff; font-size: 9px; font-weight: 900;
+    padding: 2px 6px; border-radius: 4px; opacity: 0; pointer-events: none;
+    position: absolute; right: 8px; top: 8px;
+  }
+  .emote-coal.show { opacity: 1; pointer-events: auto; animation: emote-blink 0.8s infinite alternate; }
+  @keyframes emote-blink { from { opacity: 1; } to { opacity: 0.5; } }
+
+  .total-time {
+    font-size: 10px; color: #fff; text-align: center; font-weight: 900;
+    background: rgba(255,255,255,0.04); border-radius: 4px; padding: 2px 0; margin-bottom: 4px;
+  }
+  .total-time span { font-size: 8px; color: var(--text-dim); margin-right: 4px; }
+
+  .controls { display: flex; flex-direction: column; }
+
+  .active .btn-main { background: #fff; color: #000; border-color: #fff; }
+
+  .adjust-row { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 4px; }
+  .btn-adjust { 
+    background: #111; color: #777; font-size: 10px; height: 28px; 
+    border: 1px solid #222; border-radius: 6px; cursor: pointer; font-weight: 900; 
+  }
+  .coal-grid[data-count="8"] .btn-adjust { height: 24px; font-size: 9px; }
+  
+  /* 終了時 */
+  .card.finished { border-color: var(--finish); animation: alarm-flash 0.3s infinite alternate; }
+  .card.finished .btn-main { background: var(--finish); color: #fff; }
+
+  @keyframes alarm-flash { from { background: #000; } to { background: #300; } }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">SHISHA <span>NEXIA</span> TOOL</div>
+  <div class="status-bar">
+    <label><input type="checkbox" id="snd" checked> ALARM</label>
+  </div>
+</header>
+
+<main>
+  <div class="section-title title-purge">PURGE SESSION (5m)</div>
+  <div class="purge-grid">
+    <div id="p1"></div>
+    <div id="p2"></div>
+  </div>
+
+  <div class="section-title title-coal coal-header">
+    <span>COAL ROTATION (20m)</span>
+    <div class="coal-controls">
+      <button class="btn-ctrl" id="btn-remove-coal">- 2</button>
+      <button class="btn-ctrl" id="btn-add-coal">+ 2</button>
+    </div>
+  </div>
+  <div class="coal-grid" id="coal-grid" data-count="4"></div>
+</main>
+
+<script>
+const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+function playAlert() {
+  if (!document.getElementById('snd').checked) return;
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  osc.connect(gain); gain.connect(audioCtx.destination);
+  osc.type = 'sine';
+  osc.frequency.setValueAtTime(880, audioCtx.currentTime);
+  gain.gain.setValueAtTime(0, audioCtx.currentTime);
+  gain.gain.linearRampToValueAtTime(0.1, audioCtx.currentTime + 0.05);
+  gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.5);
+  osc.start(); osc.stop(audioCtx.currentTime + 0.5);
+}
+
+function createTimer(targetId, initialTime, mode) {
+  let time = initialTime;
+  let totalElapsed = 0;
+  let interval = null;
+  let alarmInterval = null;
+  let emoteHiddenManually = false;
+  
+  const isCoal = mode === 'coal';
+  const adjVal = isCoal ? 300 : 60;
+  const adjText = isCoal ? "5m" : "1m";
+
+  const container = document.getElementById(targetId);
+  container.className = `card ${mode}-card`;
+  
+  container.innerHTML = `
+    <div class="card-head">
+      <input type="text" class="table-input" placeholder="TABLE">
+      ${isCoal ? `<div class="emote-coal">🔥 炭準備</div>` : `<div></div>`}
+    </div>
+    <div class="timer-display">00:00</div>
+    ${isCoal ? `<div class="total-time"><span>TOTAL</span>00h 00m</div>` : `<div style="height:4px"></div>`}
+    <div class="controls">
+      <button class="btn btn-main">START</button>
+      <div class="adjust-row">
+        <button class="btn btn-adjust minus">-${adjText}</button>
+        <button class="btn btn-adjust plus">+${adjText}</button>
+        <button class="btn btn-adjust reset">RST</button>
+      </div>
+    </div>
+  `;
+
+  const display = container.querySelector(".timer-display");
+  const totalDisplay = container.querySelector(".total-time");
+  const btnMain = container.querySelector(".btn-main");
+  const btnMinus = container.querySelector(".minus");
+  const btnPlus = container.querySelector(".plus");
+  const btnReset = container.querySelector(".reset");
+  const emote = container.querySelector(".emote-coal");
+
+  if (emote) {
+    emote.onclick = () => {
+      emoteHiddenManually = true;
+      emote.classList.remove("show");
+    };
+  }
+
+  function updateUI() {
+    let m = Math.floor(time / 60), s = time % 60;
+    display.textContent = `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+    
+    if (isCoal) {
+      let th = String(Math.floor(totalElapsed / 3600)).padStart(2, '0');
+      let tm = String(Math.floor((totalElapsed % 3600) / 60)).padStart(2, '0');
+      totalDisplay.innerHTML = `<span>TOTAL</span>${th}h ${tm}m`;
+    }
+
+    container.classList.remove("warning", "finished");
+    
+    if (time > 0) {
+      if ((mode === 'purge' && time <= 15) || (mode === 'coal' && time <= 60)) {
+        container.classList.add("warning");
+      }
+      
+      if (isCoal) {
+        if (time <= 600 && !emoteHiddenManually) {
+          emote.classList.add("show");
+        } else if (time > 600) {
+          emoteHiddenManually = false;
+          emote.classList.remove("show");
+        }
+      }
+    } else if (time === 0) {
+      container.classList.add("finished");
+      if (emote) emote.classList.remove("show");
+    }
+  }
+
+  const stopAlarm = () => { if(alarmInterval) { clearInterval(alarmInterval); alarmInterval = null; } };
+
+  const resetAction = () => {
+    clearInterval(interval); interval = null; stopAlarm();
+    time = initialTime;
+    emoteHiddenManually = false;
+    if (isCoal) totalElapsed = 0;
+    container.classList.remove("active", "finished", "warning");
+    btnMain.textContent = "START";
+    updateUI();
+  };
+
+  const toggleAction = () => {
+    if (time === 0 || alarmInterval) {
+      stopAlarm(); 
+      clearInterval(interval);
+      time = initialTime; 
+      emoteHiddenManually = false;
+      updateUI();
+      if (isCoal) {
+        container.classList.remove("finished");
+        container.classList.add("active");
+        btnMain.textContent = "STOP";
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        interval = setInterval(tick, 1000);
+      } else {
+        container.classList.remove("active", "finished");
+        btnMain.textContent = "START";
+      }
+      return;
+    }
+
+    if (interval) {
+      clearInterval(interval); interval = null;
+      container.classList.remove("active");
+      btnMain.textContent = "START";
+    } else {
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      container.classList.add("active");
+      btnMain.textContent = "STOP";
+      interval = setInterval(tick, 1000);
+    }
+  };
+
+  const tick = () => {
+    if (time > 0) {
+      time--;
+      if (isCoal) totalElapsed++;
+      updateUI();
+      if (time === 0) {
+        clearInterval(interval); interval = null;
+        playAlert();
+        alarmInterval = setInterval(playAlert, 2000);
+        btnMain.textContent = isCoal ? "NEXT" : "RESET";
+        container.classList.remove("active");
+        container.classList.add("finished");
+      }
+    }
+  };
+
+  btnMain.onclick = toggleAction;
+  btnMinus.onclick = () => { time = Math.max(0, time - adjVal); updateUI(); };
+  btnPlus.onclick = () => { time += adjVal; updateUI(); };
+  btnReset.onclick = resetAction;
+
+  updateUI();
+  return { destroy: () => { clearInterval(interval); stopAlarm(); } };
+}
+
+let coalCount = 0;
+const MAX_COAL = 8;
+const MIN_COAL = 4;
+const coalTimerInstances = [];
+
+function addCoalTimers(num) {
+  const grid = document.getElementById('coal-grid');
+  for (let i = 0; i < num; i++) {
+    if (coalCount >= MAX_COAL) break;
+    coalCount++;
+    const id = 'c' + coalCount;
+    const div = document.createElement('div');
+    div.id = id;
+    grid.appendChild(div);
+    const instance = createTimer(id, 1200, 'coal');
+    coalTimerInstances.push({ id, instance, element: div });
+  }
+  grid.setAttribute('data-count', coalCount);
+  updateBtnState();
+}
+
+function removeCoalTimers(num) {
+  const grid = document.getElementById('coal-grid');
+  for (let i = 0; i < num; i++) {
+    if (coalCount <= MIN_COAL) break;
+    const last = coalTimerInstances.pop();
+    if (last) {
+      last.instance.destroy();
+      last.element.remove();
+      coalCount--;
+    }
+  }
+  grid.setAttribute('data-count', coalCount);
+  updateBtnState();
+}
+
+function updateBtnState() {
+  document.getElementById('btn-add-coal').disabled = (coalCount >= MAX_COAL);
+  document.getElementById('btn-remove-coal').disabled = (coalCount <= MIN_COAL);
+}
+
+// 初期化
+createTimer('p1', 300, 'purge');
+createTimer('p2', 300, 'purge');
+addCoalTimers(4);
+
+document.getElementById('btn-add-coal').addEventListener('click', () => addCoalTimers(2));
+document.getElementById('btn-remove-coal').addEventListener('click', () => removeCoalTimers(2));
+
+</script>
+</body>
+</html>
